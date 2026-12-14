@@ -1,5 +1,15 @@
 # Presela AI Studio
 
+## Open frontend preview (no login)
+
+The `docs/` directory is a standalone static preview. To publish it with GitHub Pages, open this repository's **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/docs**, then Save. Once GitHub completes deployment, open https://preselaa.github.io/presela-ai-studio/.
+
+The preview intentionally opens directly into the studio. Image, video and audio selection, local media playback, generation settings, cost estimates, saved prompts and generation drafts work without a backend. Media stays in the browser; prompts and metadata drafts use local storage. No paid requests, external uploads, or live AI results are produced in this mode. The optional sign-in design can be previewed from the sidebar. The original protected Node backend and app remain in the repository. A future Supabase Auth + Edge Functions implementation will replace the backend before paid generation is enabled on Pages.
+
+## Original protected Node application
+
+# Presela AI Studio
+
 A private-access, single-owner web application for Kie.AI Seedance 2.5 Flash and Standard. Responsive desktop/mobile interface, model selection, 480p/720p, audio, reference uploads, cost preview and explicit payment confirmation, up to five variations per batch, task polling, result playback/download links, balance, and saved prompts.
 
 ## Start locally
