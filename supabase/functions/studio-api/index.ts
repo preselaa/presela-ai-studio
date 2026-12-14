@@ -92,7 +92,7 @@ async function generate(b:any,user:{id:string,limit:number}){
 async function refresh(uid:string){
  const active=await rest("studio_generations",own(uid)+"&status=in.(waiting,queuing,generating)&provider_task_id=not.is.null&limit=20");
  if(!Deno.env.get("KIE_API_KEY"))return jobs(uid);
- await Promise.all(active.map(async(j:any)=>{if(Date.now()-Date.parse(j.updated_at)<10000)return;try{const d=await kie("jobs/recordInfo?taskId="+encodeURIComponent(j.provider_task_id));const patch:Record<string,unknown>={updated_at:new Date().toISOString()};if(states.includes(d?.state))patch.status=d.state;if(d?.state==="success"){try{const parsed=JSON.parse(d.resultJson||"{}");patch.result_urls=Array.isArray(parsed.resultUrls)?parsed.resultUrls.filter(safeURL):[];}catch{patch.result_urls=[];}}if(d?.state==="fail")patch.error_message=cleanText(d.failMsg,300)||"Provider marked the task failed.";if(typeof d?.creditsConsumed==="number"&&Number.isFinite(d.creditsConsumed)&&d.creditsConsumed>=0)patch.credits_consumed=d.creditsConsumed;await rest("studio_generations",own(uid)+"&id=eq."+j.id,"PATCH",patch);}catch{/* Leave last known state untouched. */}}));
+ await Promise.all(active.map(async(j:any)=>{if(Date.now()-Date.parse(j.updated_at)<10000)return;try{const d=await kie("jobs/recordInfo?taskId="+encodeURIComponent(j.provider_task_id));const patch:Record<string,unknown>={updated_at:new Date().toISOString()};if(states.includes(d?.state))patch.status=d.state;if(d?.state==="success")patch.provider_progress=100;else if(d?.state==="generating"&&typeof d.progress==="number"&&Number.isFinite(d.progress)&&d.progress>=0&&d.progress<100)patch.provider_progress=d.progress;else patch.provider_progress=null;if(d?.state==="success"){try{const parsed=JSON.parse(d.resultJson||"{}");patch.result_urls=Array.isArray(parsed.resultUrls)?parsed.resultUrls.filter(safeURL):[];}catch{patch.result_urls=[];}}if(d?.state==="fail")patch.error_message=cleanText(d.failMsg,300)||"Provider marked the task failed.";if(typeof d?.creditsConsumed==="number"&&Number.isFinite(d.creditsConsumed)&&d.creditsConsumed>=0)patch.credits_consumed=d.creditsConsumed;await rest("studio_generations",own(uid)+"&id=eq."+j.id,"PATCH",patch);}catch{/* Leave last known state untouched. */}}));
  return jobs(uid);
 }
 Deno.serve(async(req:Request)=>{
@@ -109,6 +109,14 @@ Deno.serve(async(req:Request)=>{
   if(action==="balance")return response(200,{credits:await kie("chat/credit")});
   if(action==="generate")return response(200,{generations:await generate(body,user)});
   if(action==="refresh")return response(200,{generations:await refresh(user.id)});
+  if(action==="download"){
+   if(!uuid(body.id)||!Number.isInteger(body.index)||body.index<0)throw err(400,"Invalid video selection.");
+   const rows=await rest("studio_generations",own(user.id)+"&id=eq."+body.id+"&status=eq.success&select=result_urls");
+   const url=rows?.[0]?.result_urls?.[body.index];if(!safeURL(url))throw err(404,"Video result unavailable.");
+   const link=await kie("common/download-url",{method:"POST",body:JSON.stringify({url})});
+   if(!safeURL(link))throw err(502,"Provider did not return a valid download link.");
+   return response(200,{url:link});
+  }
   if(action==="save_prompt"){const name=cleanText(body.name,80),prompt=cleanText(body.prompt,4000);if(!name||!prompt)throw err(400,"Name and prompt are required.");const rows=await rest("studio_prompts",own(user.id)+"&select=id&limit=100");if(rows.length>=100)throw err(429,"Prompt library limit reached.");return response(200,{prompt:(await rest("studio_prompts","","POST",{user_id:user.id,name,prompt}))[0]});}
   if(action==="delete_prompt"&&uuid(body.id)){await rest("studio_prompts",own(user.id)+"&id=eq."+body.id,"DELETE");return response(200,{ok:true});}
   throw err(400,"Unsupported action.");
