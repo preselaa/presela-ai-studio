@@ -1,0 +1,1 @@
+{"name":"presela-studio-tests","private":true,"type":"module","description":"Local tests with fake VidLab answers. Never spends money. See README.","dependencies":{"deno":"^2.9.10","playwright-core":"*"}}
